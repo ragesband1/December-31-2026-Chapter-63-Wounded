@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHAPTER 63: WOUNDED — By James Azerbaijan Walker</title>
+  <!-- Tailwind CSS CDN for sleek responsive UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Inter & Orbitron Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-cyan: #22d3ee;
+      --neon-blue: #3b82f6;
+      --neon-red: #ef4444;
+      --neon-amber: #f59e0b;
+      --neon-emerald: #10b981;
+      --bg-dark: #070b14;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-dark);
+      color: #f1f5f9; font-family: 'Inter', sans-serif;
+    }
+    .font-display { font-family: 'Orbitron', sans-serif; }
+    #gameCanvasContainer {
+      position: fixed; inset: 0; z-index: 1; background: #070b14;
+    }
+    #gameCanvasContainer canvas { display: block; width: 100%; height: 100%; }
+
+    /* Glass panels */
+    .glass {
+      background: rgba(9, 14, 28, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+    .glass-danger {
+      background: rgba(24, 9, 14, 0.85);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    /* Animated glow buttons */
+    .btn-neon {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      border: 1px solid rgba(125, 211, 252, 0.6);
+      box-shadow: 0 0 18px rgba(14, 165, 233, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-neon:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.75);
+      filter: brightness(1.1);
+    }
+    .btn-neon:active { transform: translateY(1px) scale(0.98); }
+
+    .btn-shock {
+      background: linear-gradient(135deg, #06b6d4 0%, #4f46e5 100%);
+      border: 1px solid #67e8f9;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.55);
+      animation: pulseShock 2s infinite ease-in-out;
+    }
+    @keyframes pulseShock {
+      0%, 100% { box-shadow: 0 0 14px rgba(34, 211, 238, 0.45); }
+      50% { box-shadow: 0 0 28px rgba(34, 211, 238, 0.9); }
+    }
+
+    /* Floating damage numbers */
+    .dmg-float {
+      position: fixed;
+      pointer-events: none;
+      z-index: 40;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      animation: floatUp 0.95s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      20% { transform: translate(-50%, -18px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -68px) scale(0.85); }
+    }
+
+    /* Low HP vignette */
+    #damageFlash {
+      position: fixed; inset: 0; z-index: 15; pointer-events: none;
+      background: radial-gradient(circle, transparent 45%, rgba(220, 38, 38, 0.55) 100%);
+      opacity: 0; transition: opacity 0.2s ease;
+    }
+    #shockFlash {
+      position: fixed; inset: 0; z-index: 16; pointer-events: none;
+      background: radial-gradient(circle, rgba(103, 232, 249, 0.55) 0%, rgba(37, 99, 235, 0.25) 60%, transparent 100%);
+      opacity: 0; transition: opacity 0.25s ease;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.5); border-radius: 99px; }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(3, 6, 15, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Viewport -->
+  <div id="gameCanvasContainer"></div>
+
+  <!-- Screen Effects -->
+  <div id="damageFlash"></div>
+  <div id="shockFlash"></div>
+
+  <!-- ==================== TITLE / START SCREEN ==================== -->
+  <div id="startScreen" class="modal-backdrop z-70 overflow-y-auto" style="z-index: 80;">
+    <div class="glass rounded-3xl max-w-4xl w-full p-5 sm:p-7 border border-cyan-500/40 shadow-2xl my-auto">
+      <div class="flex flex-col md:flex-row gap-5">
+        <!-- Left Column: Title + Class Selector + Highscores -->
+        <div class="flex-1 flex flex-col justify-between">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-semibold mb-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+              3D ACTION RPG • THREE.JS EDITION
+            </div>
+            <h1 class="font-display text-2xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-400 to-rose-400">
+              CHAPTER 63: WOUNDED
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm font-medium mt-1">
+              By <span class="text-amber-300 font-semibold">James Azerbaijan Walker</span> • April 22, 2017
+            </p>
+
+            <!-- Class Selector -->
+            <div class="mt-4">
+              <h2 class="font-display text-xs uppercase tracking-widest text-cyan-300 mb-2">Choose Class (Da Vinci)</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="classCards">
+                <button data-class="guard" class="class-card active text-left p-3 rounded-xl border border-cyan-400 bg-cyan-500/20 hover:bg-cyan-500/25 transition">
+                  <div class="font-bold text-sm text-cyan-200">🛡️ Humble Guard</div>
+                  <div class="text-[11px] text-slate-300 mt-1">High HP & Armor<br>HP 160 • DEF 14</div>
+                </button>
+                <button data-class="striker" class="class-card text-left p-3 rounded-xl border border-slate-600 bg-slate-800/60 hover:border-blue-400 transition">
+                  <div class="font-bold text-sm text-blue-200">⚡ Defib Striker</div>
+                  <div class="text-[11px] text-slate-300 mt-1">Strong Shockwave<br>ATK 28 • WAVE x1.6</div>
+                </button>
+                <button data-class="walker" class="class-card text-left p-3 rounded-xl border border-slate-600 bg-slate-800/60 hover:border-emerald-400 transition">
+                  <div class="font-bold text-sm text-emerald-200">💨 Spirit Walker</div>
+                  <div class="text-[11px] text-slate-300 mt-1">Fast Speed & Regen<br>SPD +35% • BP+</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Permanent Highscores Preview -->
+            <div class="mt-4 p-3 rounded-xl bg-slate-900/70 border border-slate-700/80">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-display text-amber-300">🏆 PERMANENT HIGHSCORES</span>
+                <span class="text-[10px] text-emerald-400">Saved Locally • Never Deleted</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 mt-2 text-center">
+                <div class="bg-slate-800/70 rounded-lg p-1.5">
+                  <div class="text-[10px] text-slate-400">Best Level</div>
+                  <div id="startBestLevel" class="font-display text-sm text-cyan-300 font-bold">1</div>
+                </div>
+                <div class="bg-slate-800/70 rounded-lg p-1.5">
+                  <div class="text-[10px] text-slate-400">Best Score</div>
+                  <div id="startBestScore" class="font-display text-sm text-amber-300 font-bold">0</div>
+                </div>
+                <div class="bg-slate-800/70 rounded-lg p-1.5">
+                  <div class="text-[10px] text-slate-400">Bosses Slain</div>
+                  <div id="startBestBosses" class="font-display text-sm text-rose-300 font-bold">0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Play Controls -->
+          <div class="mt-4 flex flex-col sm:flex-row gap-2">
+            <button id="btnStartGame" class="btn-neon flex-1 py-3 px-6 rounded-xl font-display font-bold text-sm sm:text-base tracking-wider text-white cursor-pointer">
+              ▶ PLAY GAME
+            </button>
+            <button id="btnVoiceTest" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-cyan-200 cursor-pointer">
+              🔊 Test AI Voices
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2 text-center sm:text-left">
+            Move: <span class="text-slate-200">WASD/Arrows</span> • Attack: <span class="text-slate-200">Click/F</span> • Shockwave: <span class="text-cyan-300 font-bold">SPACE</span> • Cam: <span class="text-slate-200">V</span> • NPC: <span class="text-slate-200">E</span>
+          </p>
+        </div>
+
+        <!-- Right Column: Exact Verbatim Story -->
+        <div class="md:w-[44%] flex flex-col bg-slate-950/75 border border-slate-700/70 rounded-2xl p-4 max-h-[380px] overflow-y-auto">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-display text-xs text-rose-300 tracking-wider">STORY & MORAL LESSON</span>
+            <span class="text-[10px] text-slate-400">Verbatim</span>
+          </div>
+          <div class="text-xs leading-relaxed text-slate-200 whitespace-pre-line font-normal" id="verbatimStoryStart">April 22, 2017
+
+Chapter 63
+Wounded
+
+By James Azerbaijan Walker
+
+Once upon a time, there is the young boy who is 8 years old. And then all of his experience is so much wounded. He overdose himself, that is the effect for pride. His name is Da Vinci. He didn't want limitation anymore. Somewhat in different places he may even encounter. That's impossible to have wounds if he didn't mature himself, but making mistake to becoming immature is the reason on why is still wounded at all times of trouble. So his 1st experience in having wounds is he across the street without permission for the red, green, and yellow - which called street lights. Suddenly he walked away in without permission of yellow and red street lights. What did he do is just he commit suicide in the first experience. The 2nd experience if he wounded by his own self. As effect of immature. He didn't survive. 50/50 of coincidence life he had is wounded on body by the car accident. In 2nd experience he put in the hospital to put electric shockwave to sustain life. But not he dies in 50/50 of his blood pressure the cause of death. That's wounded end of a story.
+
+Moral Lesson: Don't panic, believe for yourself humble is limitation to live while wounded just for pride it’s impossible to live. But possible wound is death so before too late be mature.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN HUD ==================== -->
+  <div id="hud" class="hidden fixed inset-0 pointer-events-none z-30 p-2 sm:p-4 flex flex-col justify-between">
+    <!-- Top Row -->
+    <div class="flex items-start justify-between gap-2">
+      <!-- Left: Player Vital Bars -->
+      <div class="glass rounded-2xl p-2.5 sm:p-3 w-[230px] sm:w-[270px] pointer-events-auto">
+        <div class="flex items-center justify-between mb-1">
+          <div>
+            <span id="hudName" class="font-display font-bold text-xs sm:text-sm text-cyan-300">DA VINCI</span>
+            <span id="hudClass" class="text-[10px] text-slate-400 ml-1">Guard</span>
+          </div>
+          <span id="hudLevel" class="font-display text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200">LV 1</span>
+        </div>
+
+        <!-- HP Bar -->
+        <div class="mt-1.5">
+          <div class="flex justify-between text-[10px] text-slate-300 mb-0.5">
+            <span>HP</span><span id="hudHpText">160/160</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Energy / Shockwave Bar -->
+        <div class="mt-1.5">
+          <div class="flex justify-between text-[10px] text-cyan-200 mb-0.5">
+            <span>DEFIB SHOCKWAVE [SPACE]</span><span id="hudEnText">100/100</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hudEnBar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- BP 50/50 Stability Gauge -->
+        <div class="mt-1.5">
+          <div class="flex justify-between text-[10px] text-amber-200 mb-0.5">
+            <span>BP 50/50 STABILITY</span><span id="hudBpText">100%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hudBpBar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- XP Bar -->
+        <div class="mt-1.5 flex items-center gap-2 text-[10px] text-slate-400">
+          <span>XP</span>
+          <div class="flex-1 h-1 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hudXpBar" class="h-full bg-purple-400 transition-all" style="width:0%"></div>
+          </div>
+          <span id="hudScore" class="font-display text-amber-300">0</span>
+        </div>
+      </div>
+
+      <!-- Center: Traffic Light & Endless/Wave Status -->
+      <div class="hidden md:flex flex-col items-center gap-1.5">
+        <div class="glass rounded-2xl px-4 py-1.5 flex items-center gap-3 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span id="tlDotRed" class="w-3 h-3 rounded-full bg-red-900 border border-red-700"></span>
+            <span id="tlDotYellow" class="w-3 h-3 rounded-full bg-amber-900 border border-amber-700"></span>
+            <span id="tlDotGreen" class="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></span>
+            <span id="tlLabel" class="font-display text-[11px] text-emerald-300 ml-1">GREEN • SAFE</span>
+          </div>
+          <span class="text-slate-600">|</span>
+          <div class="font-display text-cyan-200">
+            <span id="hudWave">LEVEL 1 / 100</span>
+            <span id="hudEndlessBadge" class="hidden ml-2 px-2 py-0.5 text-[10px] rounded-full bg-rose-500/30 border border-rose-400 text-rose-200">ENDLESS</span>
+          </div>
+        </div>
+
+        <!-- Boss HP Bar (when boss alive) -->
+        <div id="bossBarWrap" class="hidden glass-danger rounded-xl px-4 py-1.5 w-[320px]">
+          <div class="flex justify-between text-[11px] font-display text-rose-200 mb-1">
+            <span id="bossName">LORD PRIDE</span>
+            <span id="bossHpText">300/300</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden">
+            <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live 2D Minimap + Quests -->
+      <div class="flex flex-col items-end gap-2">
+        <div class="glass rounded-2xl p-1.5 pointer-events-auto flex flex-col items-center">
+          <canvas id="minimapCanvas" width="112" height="112" class="rounded-xl bg-slate-950/90 border border-slate-700"></canvas>
+          <div class="text-[9px] text-slate-400 mt-0.5 flex gap-2">
+            <span class="text-cyan-300">● You</span>
+            <span class="text-rose-400">● Foe</span>
+            <span class="text-emerald-400">● NPC</span>
+          </div>
+        </div>
+
+        <!-- Compact Quests Tracker -->
+        <div class="hidden sm:block glass rounded-xl p-2.5 w-[205px] text-[11px]">
+          <div class="font-display text-[10px] text-amber-300 mb-1">ACTIVE QUESTS</div>
+          <ul id="questList" class="space-y-1 text-slate-200"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Action Bar & Quick Modals -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pointer-events-auto">
+      <!-- Quick Menu Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-1.5">
+        <button data-modal="storyModal" class="hud-btn glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:border-cyan-400 cursor-pointer">📖 Story</button>
+        <button data-modal="rigModal" class="hud-btn glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:border-cyan-400 cursor-pointer">🦴 Rig Inspector</button>
+        <button data-modal="invModal" class="hud-btn glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:border-cyan-400 cursor-pointer">🎒 Inventory</button>
+        <button data-modal="skillModal" class="hud-btn glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:border-cyan-400 cursor-pointer">🌳 Skills (<span id="spBadge">0</span>)</button>
+        <button data-modal="hsModal" class="hud-btn glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold hover:border-amber-400 cursor-pointer">🏆 Scores</button>
+        <button id="btnCamToggle" class="glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-cyan-200 cursor-pointer">🎥 3rd Person (V)</button>
+        <button id="btnAudioToggle" class="glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-emerald-200 cursor-pointer">🎵 SFX On</button>
+        <button id="btnVoiceMode" class="glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-purple-200 cursor-pointer">🗣️ Mix Voice</button>
+      </div>
+
+      <!-- Shockwave & Attack Touch/Click Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="btnAttack" class="glass px-4 py-2 rounded-xl font-display text-xs font-bold text-amber-200 border-amber-400/50 cursor-pointer active:scale-95">
+          ⚔️ HIT (F)
+        </button>
+        <button id="btnShockwave" class="btn-shock px-4 py-2 rounded-xl font-display text-xs font-bold text-white cursor-pointer active:scale-95">
+          ⚡ SHOCKWAVE (SPACE)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NPC Interact Prompt -->
+  <div id="npcPrompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 glass px-4 py-1.5 rounded-full text-xs font-display text-emerald-300 border-emerald-400/50">
+    Press <span class="text-white font-bold">E</span> to talk to <span id="npcPromptName">NPC</span>
+  </div>
+
+  <!-- Subtle Toast / Callout -->
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 glass px-4 py-2 rounded-full text-xs font-semibold text-cyan-200 border-cyan-400/50 pointer-events-none text-center max-w-md"></div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Story & Moral Modal -->
+  <div id="storyModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-3xl max-w-2xl w-full p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-lg text-rose-300 font-bold">📖 Story & Moral Lesson</h2>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕ Close</button>
+      </div>
+      <div class="text-sm leading-relaxed text-slate-200 whitespace-pre-line bg-slate-950/60 p-4 rounded-2xl border border-slate-700/70">April 22, 2017
+
+Chapter 63
+Wounded
+
+By James Azerbaijan Walker
+
+Once upon a time, there is the young boy who is 8 years old. And then all of his experience is so much wounded. He overdose himself, that is the effect for pride. His name is Da Vinci. He didn't want limitation anymore. Somewhat in different places he may even encounter. That's impossible to have wounds if he didn't mature himself, but making mistake to becoming immature is the reason on why is still wounded at all times of trouble. So his 1st experience in having wounds is he across the street without permission for the red, green, and yellow - which called street lights. Suddenly he walked away in without permission of yellow and red street lights. What did he do is just he commit suicide in the first experience. The 2nd experience if he wounded by his own self. As effect of immature. He didn't survive. 50/50 of coincidence life he had is wounded on body by the car accident. In 2nd experience he put in the hospital to put electric shockwave to sustain life. But not he dies in 50/50 of his blood pressure the cause of death. That's wounded end of a story.
+
+Moral Lesson: Don't panic, believe for yourself humble is limitation to live while wounded just for pride it’s impossible to live. But possible wound is death so before too late be mature.</div>
+    </div>
+  </div>
+
+  <!-- Rig Inspector Modal (All 8 Anatomical Parts) -->
+  <div id="rigModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-3xl max-w-3xl w-full p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="font-display text-lg text-cyan-300 font-bold">🦴 Character Rig Inspector</h2>
+          <p class="text-xs text-slate-400">Hierarchical Articulated Humanoid Rig (Da Vinci & Lord Pride)</p>
+        </div>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕ Close</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">0. Head, Cranium & Facial Rig</div>
+          <p class="text-slate-300"><b>(Head, Jaw, LeftEye, RightEye)</b> — May hiwalay na Jaw bone, 52 facial blendshapes concept para sa lip-sync/emosyon, at Subsurface Scattering (SSS) glow tint sa ilong at tenga para tumagos ang ilaw sa balat.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">1. Neck & Clavicles</div>
+          <p class="text-slate-300"><b>(Neck, LeftShoulder, RightShoulder)</b> — Gumagamit ng <b>Clavicle Auto-Lift</b> para umaangat ang balikat kapag itinaas ang braso habang umaatake o nag-shockwave.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">2. Thorax, Ribcage & Abdomen</div>
+          <p class="text-slate-300"><b>(Chest, UpperChest, Spine)</b> — Hati ang bend at twist sa tatlong spine segments para natural ang paghinga (breathing idle) at pag-lean kapag tumatakbo.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">3. Pelvis / Hips</div>
+          <p class="text-slate-300"><b>(Hips)</b> — Ang pinaka-root bone ng humanoid avatar kung saan nakakabit ang Center of Mass at Root Motion bob habang naglalakad.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">4. Arms + Twist Bones</div>
+          <p class="text-slate-300"><b>(UpperArm, LowerArm + Twist)</b> — ForearmTwist rotation kaya hindi nagmumukhang "candy wrapper" ang braso kapag umiikot ang pulso sa pag-swing ng weapon.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">5. Hands & 15 Phalanges</div>
+          <p class="text-slate-300"><b>(Hand + articulated finger segments)</b> — Nakakapit sa energy staff / defibrillator baton para sa realistic weapon grip at interaction.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">6. Thighs, Knees & Shins</div>
+          <p class="text-slate-300"><b>(UpperLeg, LowerLeg + Knee Pole limits)</b> — May hinge joint limits para hindi bumaliktad ang tuhod habang tumatakbo o na-knockback.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-cyan-500/30">
+          <div class="font-display text-cyan-300 font-bold mb-1">7. Ankles, Feet & Toes</div>
+          <p class="text-slate-300"><b>(Foot, Toes)</b> — Ground-plane Foot IK swing animation para lumapat ang paa sa kalsada at crosswalk at mag-trigger ng footsteps SFX.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory & Equipment Modal -->
+  <div id="invModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-3xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-lg text-amber-300 font-bold">🎒 Inventory & Gear</h2>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕ Close</button>
+      </div>
+      <div id="invList" class="space-y-2 text-xs"></div>
+      <div class="mt-4 pt-3 border-t border-slate-700 text-[11px] text-slate-300">
+        <div>Equipped Weapon: <span id="eqWeapon" class="text-cyan-300 font-semibold">Defib Baton Mk.I</span></div>
+        <div>Equipped Armor: <span id="eqArmor" class="text-emerald-300 font-semibold">Humble Jacket</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Skill Tree Modal -->
+  <div id="skillModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-3xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-display text-lg text-purple-300 font-bold">🌳 Skill Tree</h2>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕ Close</button>
+      </div>
+      <p class="text-xs text-slate-300 mb-3">Available Skill Points: <span id="skillPointsText" class="font-display text-amber-300 font-bold">0</span></p>
+      <div id="skillList" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Highscores Modal -->
+  <div id="hsModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-3xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-lg text-amber-300 font-bold">🏆 Local Highscores</h2>
+        <button class="close-modal px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">✕ Close</button>
+      </div>
+      <p class="text-[11px] text-emerald-300 mb-3">Saved in real time via localStorage — never deleted on New Game.</p>
+      <div id="hsDetails" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- NPC Dialogue Modal -->
+  <div id="npcModal" class="modal-backdrop hidden" data-close-outside="true">
+    <div class="glass rounded-2xl max-w-md w-full p-5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="npcModalName" class="font-display text-base text-emerald-300 font-bold">NPC</h3>
+        <button class="close-modal px-2.5 py-1 rounded-lg bg-slate-800 text-xs cursor-pointer">✕</button>
+      </div>
+      <p id="npcModalText" class="text-sm text-slate-200 leading-relaxed mb-4"></p>
+      <div class="flex justify-end gap-2">
+        <button id="npcHealBtn" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold cursor-pointer">💚 Restore HP & BP</button>
+        <button class="close-modal btn-neon px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOSS DEFEAT DIALOG (Click outside -> Continuous Non-Stop Endless Mode!) -->
+  <div id="bossDefeatModal" class="modal-backdrop hidden">
+    <div class="glass rounded-3xl max-w-md w-full p-6 border-cyan-400/60 text-center" id="bossDefeatCard">
+      <div class="text-3xl mb-1">⚡👑⚡</div>
+      <h2 class="font-display text-2xl font-black text-cyan-300">BOSS DEFEATED!</h2>
+      <p id="bossDefeatSub" class="text-sm text-slate-200 mt-1">Level 1 cleared! Pride weakens, humility prevails.</p>
+      <div class="mt-4 flex flex-col sm:flex-row gap-2">
+        <button id="btnEndlessMode" class="btn-shock flex-1 py-3 rounded-xl font-display font-bold text-xs tracking-wider text-white cursor-pointer">
+          ∞ ENDLESS MODE
+        </button>
+        <button id="btnNextLevel" class="btn-neon flex-1 py-3 rounded-xl font-display font-bold text-xs tracking-wider text-white cursor-pointer">
+          ▶ NEXT LEVEL
+        </button>
+      </div>
+      <p class="text-[11px] text-amber-200 mt-3">
+        Tip: Clicking outside this box continues non-stop into <b>Endless Mode</b> up to Level 100!
+      </p>
+    </div>
+  </div>
+
+  <!-- Victory / Level 100 or Game Over Modal -->
+  <div id="endModal" class="modal-backdrop hidden">
+    <div class="glass rounded-3xl max-w-md w-full p-6 text-center">
+      <h2 id="endTitle" class="font-display text-2xl font-black text-rose-400">BP COLLAPSED</h2>
+      <p id="endDesc" class="text-sm text-slate-200 mt-2">
+        "Humble is limitation to live while wounded just for pride it's impossible to live."
+      </p>
+      <div class="grid grid-cols-3 gap-2 my-4 text-xs">
+        <div class="bg-slate-900/80 p-2 rounded-xl"><div class="text-slate-400">Level</div><div id="endLevel" class="font-display text-cyan-300 font-bold text-base">1</div></div>
+        <div class="bg-slate-900/80 p-2 rounded-xl"><div class="text-slate-400">Score</div><div id="endScore" class="font-display text-amber-300 font-bold text-base">0</div></div>
+        <div class="bg-slate-900/80 p-2 rounded-xl"><div class="text-slate-400">Bosses</div><div id="endBosses" class="font-display text-rose-300 font-bold text-base">0</div></div>
+      </div>
+      <button id="btnNewGame" class="btn-neon w-full py-3 rounded-xl font-display font-bold text-sm tracking-wider cursor-pointer">
+        ↺ NEW GAME (Highscores Kept)
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== GAME ENGINE SCRIPT ==================== -->
+  <script>
+  (function () {
+    "use strict";
+
+    // =========================================================================
+    // 1. SAFE STORAGE & PERMANENT HIGHSCORES
+    // =========================================================================
+    const HS_KEY = "chapter63_wounded_highscores_v1";
+    function loadHighscores() {
+      try {
+        const raw = localStorage.getItem(HS_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { bestLevel: 1, bestScore: 0, bossesDefeated: 0, updatedAt: "Never" };
+    }
+    let highscores = loadHighscores();
+
+    function saveHighscores() {
+      try {
+        highscores.updatedAt = new Date().toLocaleString();
+        localStorage.setItem(HS_KEY, JSON.stringify(highscores));
+      } catch (e) {}
+      renderHighscoresUI();
+    }
+
+    function updateHighscoresIfBetter() {
+      let changed = false;
+      if (state.level > highscores.bestLevel) { highscores.bestLevel = state.level; changed = true; }
+      if (state.score > highscores.bestScore) { highscores.bestScore = state.score; changed = true; }
+      if (state.bossesDefeated > highscores.bossesDefeated) { highscores.bossesDefeated = state.bossesDefeated; changed = true; }
+      if (changed) saveHighscores();
+    }
+
+    function renderHighscoresUI() {
+      const sl = document.getElementById("startBestLevel");
+      const ss = document.getElementById("startBestScore");
+      const sb = document.getElementById("startBestBosses");
+      if (sl) sl.textContent = highscores.bestLevel;
+      if (ss) ss.textContent = highscores.bestScore;
+      if (sb) sb.textContent = highscores.bossesDefeated;
+
+      const det = document.getElementById("hsDetails");
+      if (det) {
+        det.innerHTML = `
+          <div class="flex justify-between p-2.5 rounded-xl bg-slate-900/70"><span>Best Level Reached</span><span class="font-display text-cyan-300 font-bold">${highscores.bestLevel} / 100</span></div>
+          <div class="flex justify-between p-2.5 rounded-xl bg-slate-900/70"><span>Best Score</span><span class="font-display text-amber-300 font-bold">${highscores.bestScore}</span></div>
+          <div class="flex justify-between p-2.5 rounded-xl bg-slate-900/70"><span>Total Bosses Defeated</span><span class="font-display text-rose-300 font-bold">${highscores.bossesDefeated}</span></div>
+          <div class="flex justify-between p-2.5 rounded-xl bg-slate-900/70"><span>Last Saved</span><span class="text-slate-300">${highscores.updatedAt}</span></div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 2. AUDIO ENGINE (WEB AUDIO API) + AI MIXED ASIAN & DR. DOOM VOICES
+    // =========================================================================
+    let audioCtx = null;
+    let sfxEnabled = true;
+    let musicInterval = null;
+    let voiceMode = 0; // 0: Mix (Asian Narrator + Dr. Doom), 1: Dr. Doom only, 2: Asian Narrator, 3: Muted
+
+    function ensureAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playTone(freq, dur, type, vol, slideTo) {
+      if (!sfxEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function sfxHit() { playTone(210, 0.12, "sawtooth", 0.09, 70); }
+    function sfxStep() { playTone(95, 0.04, "triangle", 0.025, 55); }
+    function sfxBeep() { playTone(880, 0.09, "sine", 0.04); }
+    function sfxShockwave() {
+      playTone(140, 0.65, "sawtooth", 0.16, 32);
+      playTone(520, 0.45, "square", 0.08, 120);
+      playTone(980, 0.28, "triangle", 0.06, 220);
+    }
+    function sfxLevelUp() {
+      playTone(440, 0.15, "triangle", 0.09);
+      setTimeout(() => playTone(660, 0.18, "triangle", 0.09), 110);
+      setTimeout(() => playTone(880, 0.28, "triangle", 0.1), 220);
+    }
+
+    function startAmbientMusic() {
+      if (musicInterval) clearInterval(musicInterval);
+      const notes = [110, 130.81, 146.83, 110, 98, 130.81, 164.81, 146.83];
+      let step = 0;
+      musicInterval = setInterval(() => {
+        if (!sfxEnabled || !state.started || state.gameOver) return;
+        playTone(notes[step % notes.length], 0.55, "sine", 0.022);
+        if (state.hp < state.maxHp * 0.35 && step % 2 === 0) sfxBeep(); // Hospital heart monitor beep
+        step++;
+      }, 650);
+    }
+
+    function speakVoice(text, role) {
+      // role: "doom" | "asian"
+      if (voiceMode === 3) return;
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices() || [];
+        const useDoom = voiceMode === 1 || (voiceMode === 0 && role === "doom");
+
+        if (useDoom) {
+          u.pitch = 0.55;
+          u.rate = 0.82;
+          u.volume = 0.9;
+          const deep = voices.find(v => /daniel|david|mark|alex|google uk english male/i.test(v.name));
+          if (deep) u.voice = deep;
+        } else {
+          u.pitch = 1.08;
+          u.rate = 1.02;
+          u.volume = 0.85;
+          const asian = voices.find(v => /filipino|tagalog|en-ph|en-sg|en-in|asian|tessa|rishi|zira|samantha/i.test(v.name + " " + v.lang));
+          if (asian) u.voice = asian;
+        }
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. GAME STATE & DATA
+    // =========================================================================
+    const CLASSES = {
+      guard:   { label: "Humble Guard",  maxHp: 160, maxEn: 100, atk: 20, def: 14, speed: 9.5, waveMult: 1.0 },
+      striker: { label: "Defib Striker", maxHp: 120, maxEn: 120, atk: 28, def: 8,  speed: 10.5, waveMult: 1.6 },
+      walker:  { label: "Spirit Walker", maxHp: 135, maxEn: 110, atk: 22, def: 10, speed: 13.0, waveMult: 1.2 }
+    };
+
+    const state = {
+      started: false,
+      gameOver: false,
+      endless: false,
+      pausedByDialog: false,
+      selectedClass: "guard",
+      level: 1,
+      maxLevel: 100,
+      xp: 0,
+      xpToNext: 80,
+      score: 0,
+      bossesDefeated: 0,
+      skillPoints: 0,
+
+      hp: 160, maxHp: 160,
+      en: 100, maxEn: 100,
+      bp: 100, // 50/50 blood pressure stability
+      atk: 20, def: 14, speed: 9.5, waveMult: 1.0,
+
+      cameraMode: "third", // "third" | "first"
+      camYaw: 0,
+      camPitch: 0.35,
+      attackCooldown: 0,
+      shockCooldown: 0,
+      stepTimer: 0,
+
+      trafficPhase: "green", // "green" | "yellow" | "red"
+      trafficTimer: 0,
+
+      inventory: { bandage: 3, battery: 2, charm: 1 },
+      skills: { shock: 0, armor: 0, speed: 0, bp: 0 },
+      quests: {
+        crossGreen: false,
+        useShock: false,
+        defeatBoss1: false,
+        talkMercy: false
+      }
+    };
+
+    // =========================================================================
+    // 4. THREE.JS SCENE SETUP (CITY INTERSECTION + HOSPITAL + TRAFFIC LIGHTS)
+    // =========================================================================
+    const container = document.getElementById("gameCanvasContainer");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1224);
+    scene.fog = new THREE.FogExp2(0x0b1224, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0x60a5fa, 0x1e293b, 0.75);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xcbd5e1, 0.9);
+    dirLight.position.set(22, 36, 18);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 90;
+    const d = 32;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    // Ground & Road Intersection
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+    const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(120, 12), roadMat);
+    roadEW.rotation.x = -Math.PI / 2; roadEW.position.y = 0.02; roadEW.receiveShadow = true;
+    scene.add(roadEW);
+
+    const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(12, 120), roadMat);
+    roadNS.rotation.x = -Math.PI / 2; roadNS.position.y = 0.025; roadNS.receiveShadow = true;
+    scene.add(roadNS);
+
+    // Crosswalk Stripes
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    for (let i = -4.5; i <= 4.5; i += 1.5) {
+      const s1 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), stripeMat);
+      s1.rotation.x = -Math.PI / 2; s1.position.set(7.8, 0.04, i); scene.add(s1);
+      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), stripeMat);
+      s2.rotation.x = -Math.PI / 2; s2.position.set(-7.8, 0.04, i); scene.add(s2);
+      const s3 = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 2.6), stripeMat);
+      s3.rotation.x = -Math.PI / 2; s3.position.set(i, 0.04, 7.8); scene.add(s3);
+      const s4 = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 2.6), stripeMat);
+      s4.rotation.x = -Math.PI / 2; s4.position.set(i, 0.04, -7.8); scene.add(s4);
+    }
+
+    // Sidewalk Platforms
+    const swMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+    [[-19, -19], [19, -19], [-19, 19], [19, 19]].forEach(([x, z]) => {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(26, 0.25, 26), swMat);
+      sw.position.set(x, 0.125, z); sw.receiveShadow = true; scene.add(sw);
+    });
+
+    // Buildings & Hospital ER Defibrillator Zone
+    const bColors = [0x1e293b, 0x0f172a, 0x172554, 0x1e1b4b];
+    const buildingPositions = [
+      [-26, -26, 12, 18, 12], [26, -26, 12, 22, 12], [-26, 26, 12, 16, 12]
+    ];
+    buildingPositions.forEach(([x, z, w, h, dep], i) => {
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, dep),
+        new THREE.MeshStandardMaterial({ color: bColors[i % bColors.length], roughness: 0.6 })
+      );
+      b.position.set(x, h / 2, z); b.castShadow = true; b.receiveShadow = true;
+      scene.add(b);
+    });
+
+    // Hospital ER Building (SE Corner)
+    const hosp = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 13, 14),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+    );
+    hosp.position.set(22, 6.5, 22); hosp.castShadow = true; scene.add(hosp);
+    const crossMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.6, 0.3), crossMat);
+    crossV.position.set(14.9, 9.2, 22); crossV.rotation.y = Math.PI / 2; scene.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.3), crossMat);
+    crossH.position.set(14.9, 9.2, 22); crossH.rotation.y = Math.PI / 2; scene.add(crossH);
+
+    // Glowing Hospital Healing Pad
+    const healPad = new THREE.Mesh(
+      new THREE.RingGeometry(1.8, 2.4, 32),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
+    );
+    healPad.rotation.x = -Math.PI / 2; healPad.position.set(12.5, 0.27, 14.5);
+    scene.add(healPad);
+    const hospLight = new THREE.PointLight(0x10b981, 1.6, 16);
+    hospLight.position.set(12.5, 2.5, 14.5);
+    scene.add(hospLight);
+
+    // Working 3D Traffic Light Pole
+    const tlPole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 6.5, 10), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+    tlPole.position.set(6.8, 3.25, 6.8); scene.add(tlPole);
+    const tlBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.1, 0.75), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+    tlBox.position.set(6.8, 6.0, 6.8); scene.add(tlBox);
+
+    const tlRedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshBasicMaterial({ color: 0x450a0a }));
+    tlRedMesh.position.set(6.42, 6.55, 6.8); scene.add(tlRedMesh);
+    const tlYelMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshBasicMaterial({ color: 0x451a03 }));
+    tlYelMesh.position.set(6.42, 6.0, 6.8); scene.add(tlYelMesh);
+    const tlGrnMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+    tlGrnMesh.position.set(6.42, 5.45, 6.8); scene.add(tlGrnMesh);
+    const tlPointLight = new THREE.PointLight(0x10b981, 1.5, 14);
+    tlPointLight.position.set(6.0, 5.8, 6.8); scene.add(tlPointLight);
+
+    // Streetlamps
+    [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([x, z]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5.8, 8), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+      p.position.set(x, 2.9, z); scene.add(p);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+      bulb.position.set(x, 5.9, z); scene.add(bulb);
+      const pl = new THREE.PointLight(0x38bdf8, 0.85, 18);
+      pl.position.set(x, 5.7, z); scene.add(pl);
+    });
+
+    // Moving 3D Cars
+    const cars = [];
+    function spawnCar(dir, zLane, xStart, color) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 1.9), new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.35 }));
+      body.position.y = 0.65; body.castShadow = true; g.add(body);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 1.65), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 }));
+      cab.position.set(-0.2, 1.35, 0); g.add(cab);
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.35), hlMat); hl1.position.set(1.9, 0.65, 0.6); g.add(hl1);
+      const hl2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.35), hlMat); hl2.position.set(1.9, 0.65, -0.6); g.add(hl2);
+      g.position.set(xStart, 0, zLane);
+      if (dir < 0) g.rotation.y = Math.PI;
+      scene.add(g);
+      cars.push({ mesh: g, dir, speed: 12 + Math.random() * 5 });
+    }
+    spawnCar(1, 2.8, -32, 0xdc2626);
+    spawnCar(-1, -2.8, 32, 0x2563eb);
+
+    // =========================================================================
+    // 5. ARTICULATED HUMANOID RIG BUILDER (ALL 8 ANATOMY GROUPS)
+    // =========================================================================
+    function createHumanoidRig(opts) {
+      const scale = opts.scale || 1;
+      const root = new THREE.Group(); // 3. Pelvis / Hips root motion container
+      const hips = new THREE.Group();
+      hips.position.y = 1.0 * scale;
+      root.add(hips);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin || 0xe8b89a, roughness: 0.6 });
+      const sssMat = new THREE.MeshStandardMaterial({ color: 0xff8a7a, emissive: 0x551100, emissiveIntensity: 0.25, roughness: 0.5 });
+      const suitMat = new THREE.MeshStandardMaterial({ color: opts.suit || 0x1e3a8a, roughness: 0.45, metalness: 0.25 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: opts.armor || 0x38bdf8, roughness: 0.3, metalness: 0.65 });
+
+      // 3. Pelvis mesh
+      const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52 * scale, 0.22 * scale, 0.3 * scale), suitMat);
+      pelvisMesh.castShadow = true; hips.add(pelvisMesh);
+
+      // 2. Thorax, Ribcage & Abdomen (Spine -> Chest -> UpperChest)
+      const spine = new THREE.Group(); spine.position.y = 0.12 * scale; hips.add(spine);
+      const abdomen = new THREE.Mesh(new THREE.BoxGeometry(0.46 * scale, 0.26 * scale, 0.26 * scale), suitMat);
+      abdomen.position.y = 0.14 * scale; abdomen.castShadow = true; spine.add(abdomen);
+
+      const chest = new THREE.Group(); chest.position.y = 0.28 * scale; spine.add(chest);
+      const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(0.58 * scale, 0.36 * scale, 0.32 * scale), opts.isBoss ? armorMat : suitMat);
+      chestMesh.position.y = 0.18 * scale; chestMesh.castShadow = true; chest.add(chestMesh);
+
+      const upperChest = new THREE.Group(); upperChest.position.y = 0.36 * scale; chest.add(upperChest);
+
+      // 1. Neck & Clavicles (Auto-Lift)
+      const neck = new THREE.Group(); neck.position.y = 0.02 * scale; upperChest.add(neck);
+      const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * scale, 0.1 * scale, 0.16 * scale, 8), skinMat);
+      neckMesh.position.y = 0.08 * scale; neck.add(neckMesh);
+
+      const lClavicle = new THREE.Group(); lClavicle.position.set(-0.24 * scale, 0.0, 0); upperChest.add(lClavicle);
+      const rClavicle = new THREE.Group(); rClavicle.position.set(0.24 * scale, 0.0, 0); upperChest.add(rClavicle);
+
+      // 0. Head, Cranium & Facial Rig (Head, Jaw, LeftEye, RightEye, SSS ears/nose)
+      const head = new THREE.Group(); head.position.y = 0.18 * scale; neck.add(head);
+      const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.34 * scale, 0.32 * scale), opts.isBoss ? armorMat : skinMat);
+      cranium.position.y = 0.17 * scale; cranium.castShadow = true; head.add(cranium);
+
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.22 * scale, 0.09 * scale, 0.24 * scale), opts.isBoss ? armorMat : skinMat);
+      jaw.position.set(0, 0.02 * scale, 0.05 * scale); head.add(jaw);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: opts.eyeColor || 0x22d3ee });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 8, 8), eyeMat);
+      leftEye.position.set(-0.075 * scale, 0.2 * scale, 0.165 * scale); head.add(leftEye);
+      const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.032 * scale, 8, 8), eyeMat);
+      rightEye.position.set(0.075 * scale, 0.2 * scale, 0.165 * scale); head.add(rightEye);
+
+      // Subtle SSS ears & nose
+      if (!opts.isBoss) {
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05 * scale, 0.07 * scale, 0.06 * scale), sssMat);
+        nose.position.set(0, 0.14 * scale, 0.18 * scale); head.add(nose);
+        const earL = new THREE.Mesh(new THREE.SphereGeometry(0.04 * scale, 6, 6), sssMat);
+        earL.position.set(-0.17 * scale, 0.17 * scale, 0); head.add(earL);
+        const earR = new THREE.Mesh(new THREE.SphereGeometry(0.04 * scale, 6, 6), sssMat);
+        earR.position.set(0.17 * scale, 0.17 * scale, 0); head.add(earR);
+      }
+
+      // 4. Arms + Twist Bones & 5. Hands & Phalanges
+      function buildArm(side) {
+        const clav = side < 0 ? lClavicle : rClavicle;
+        const upperArm = new THREE.Group();
+        upperArm.position.set(side * 0.12 * scale, -0.04 * scale, 0);
+        clav.add(upperArm);
+
+        const uaMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15 * scale, 0.34 * scale, 0.15 * scale), suitMat);
+        uaMesh.position.y = -0.17 * scale; uaMesh.castShadow = true; upperArm.add(uaMesh);
+
+        const lowerArm = new THREE.Group(); lowerArm.position.y = -0.34 * scale; upperArm.add(lowerArm);
+        const forearmTwist = new THREE.Group(); lowerArm.add(forearmTwist);
+        const laMesh = new THREE.Mesh(new THREE.BoxGeometry(0.13 * scale, 0.32 * scale, 0.13 * scale), armorMat);
+        laMesh.position.y = -0.16 * scale; laMesh.castShadow = true; forearmTwist.add(laMesh);
+
+        const hand = new THREE.Group(); hand.position.y = -0.34 * scale; forearmTwist.add(hand);
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.11 * scale, 0.11 * scale, 0.11 * scale), skinMat);
+        hand.add(palm);
+
+        // Simplified phalanges grip cluster
+        for (let f = -1; f <= 1; f++) {
+          const finger = new THREE.Mesh(new THREE.BoxGeometry(0.025 * scale, 0.08 * scale, 0.025 * scale), skinMat);
+          finger.position.set(f * 0.03 * scale, -0.08 * scale, 0.03 * scale);
+          hand.add(finger);
+        }
+        return { upperArm, lowerArm, forearmTwist, hand };
+      }
+
+      const armL = buildArm(-1);
+      const armR = buildArm(1);
+
+      // Attach energy staff / defib baton to right hand
+      if (opts.hasWeapon) {
+        const baton = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03 * scale, 0.035 * scale, 1.15 * scale, 8),
+          new THREE.MeshStandardMaterial({ color: opts.weaponColor || 0x22d3ee, emissive: opts.weaponColor || 0x06b6d4, emissiveIntensity: 0.7 })
+        );
+        baton.position.set(0, -0.05 * scale, 0.38 * scale);
+        baton.rotation.x = Math.PI / 2;
+        armR.hand.add(baton);
+      }
+
+      // Cloak for Lord Pride Boss
+      if (opts.isBoss) {
+        const cloak = new THREE.Mesh(
+          new THREE.BoxGeometry(0.82 * scale, 1.35 * scale, 0.1 * scale),
+          new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.9, side: THREE.DoubleSide })
+        );
+        cloak.position.set(0, -0.45 * scale, -0.22 * scale);
+        chest.add(cloak);
+      }
+
+      // 6. Thighs, Knees & Shins + 7. Ankles, Feet & Toes
+      function buildLeg(side) {
+        const upperLeg = new THREE.Group();
+        upperLeg.position.set(side * 0.14 * scale, -0.08 * scale, 0);
+        hips.add(upperLeg);
+
+        const ulMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18 * scale, 0.44 * scale, 0.18 * scale), suitMat);
+        ulMesh.position.y = -0.22 * scale; ulMesh.castShadow = true; upperLeg.add(ulMesh);
+
+        const lowerLeg = new THREE.Group(); lowerLeg.position.y = -0.44 * scale; upperLeg.add(lowerLeg);
+        const llMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15 * scale, 0.42 * scale, 0.15 * scale), armorMat);
+        llMesh.position.y = -0.21 * scale; llMesh.castShadow = true; lowerLeg.add(llMesh);
+
+        const foot = new THREE.Group(); foot.position.set(0, -0.44 * scale, 0.06 * scale); lowerLeg.add(foot);
+        const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.17 * scale, 0.1 * scale, 0.3 * scale), suitMat);
+        foot.add(footMesh);
+        return { upperLeg, lowerLeg, foot };
+      }
+
+      const legL = buildLeg(-1);
+      const legR = buildLeg(1);
+
+      return {
+        root, hips, spine, chest, upperChest, neck, lClavicle, rClavicle, head, jaw,
+        armL, armR, legL, legR, animTime: Math.random() * 10
+      };
+    }
+
+    function animateRig(rig, dt, moving, attacking) {
+      rig.animTime += dt * (moving ? 9.5 : 2.2);
+      const t = rig.animTime;
+      // 2. Breathing idle
+      rig.chest.scale.y = 1 + Math.sin(t * (moving ? 0.5 : 1.0)) * 0.025;
+      rig.jaw.position.y = 0.02 + Math.abs(Math.sin(t * 0.7)) * 0.01;
+
+      if (moving) {
+        // 3. Root motion bob
+        rig.hips.position.y = 1.0 + Math.abs(Math.sin(t)) * 0.08;
+        // 6 & 7. Legs & Knees hinge swing
+        rig.legL.upperLeg.rotation.x = Math.sin(t) * 0.55;
+        rig.legR.upperLeg.rotation.x = -Math.sin(t) * 0.55;
+        rig.legL.lowerLeg.rotation.x = Math.max(0, -Math.sin(t) * 0.65);
+        rig.legR.lowerLeg.rotation.x = Math.max(0, Math.sin(t) * 0.65);
+        // 4. Arms swing & twist
+        rig.armL.upperArm.rotation.x = -Math.sin(t) * 0.5;
+        rig.armR.upperArm.rotation.x = attacking ? -1.45 : Math.sin(t) * 0.5;
+      } else {
+        rig.hips.position.y = 1.0;
+        rig.legL.upperLeg.rotation.x *= 0.85;
+        rig.legR.upperLeg.rotation.x *= 0.85;
+        rig.legL.lowerLeg.rotation.x *= 0.85;
+        rig.legR.lowerLeg.rotation.x *= 0.85;
+        rig.armL.upperArm.rotation.x *= 0.85;
+        rig.armR.upperArm.rotation.x = attacking ? -1.45 : rig.armR.upperArm.rotation.x * 0.85;
+      }
+
+      // 1. Clavicle Auto-Lift when arm rises
+      const armLift = Math.max(0, -rig.armR.upperArm.rotation.x);
+      rig.rClavicle.rotation.z = armLift * 0.28;
+      rig.armR.forearmTwist.rotation.y = Math.sin(t) * 0.35;
+    }
+
+    // Protagonist: Da Vinci
+    const playerRig = createHumanoidRig({ skin: 0xf1c27d, suit: 0x1d4ed8, armor: 0x38bdf8, eyeColor: 0x67e8f9, hasWeapon: true, weaponColor: 0x22d3ee, scale: 1 });
+    playerRig.root.position.set(11.5, 0, 12.5);
+    scene.add(playerRig.root);
+
+    // Friendly NPCs
+    const npcs = [
+      {
+        name: "Dr. Mercy", role: "Hospital ER", x: 13.5, z: 15.5, color: 0x10b981,
+        text: "Da Vinci! Watch the 50/50 Blood Pressure gauge. Stand on the glowing green Hospital pad to recover, and use SPACEBAR for the Electric Defibrillator Shockwave when surrounded by Pride!",
+        heal: true
+      },
+      {
+        name: "Officer Green", role: "Traffic Safety", x: 9.5, z: 8.5, color: 0x38bdf8,
+        text: "Never cross on Red or Yellow lights! Immature pride invites disaster. Wait for the GREEN light, stay humble, and protect your life."
+      }
+    ];
+    npcs.forEach(n => {
+      const rig = createHumanoidRig({ suit: 0xf8fafc, armor: n.color, eyeColor: n.color, scale: 0.98 });
+      rig.root.position.set(n.x, 0, n.z);
+      scene.add(rig.root);
+      const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshBasicMaterial({ color: n.color }));
+      marker.position.set(n.x, 2.7, n.z);
+      scene.add(marker);
+      n.rig = rig; n.marker = marker;
+    });
+
+    // =========================================================================
+    // 6. ENEMIES, BOSSES & SHOCKWAVE VFX
+    // =========================================================================
+    let enemies = [];
+    const shockwaves = [];
+
+    function spawnWave(level) {
+      const count = Math.min(2 + Math.floor(level * 0.4), 10);
+      const hpMult = 1 + (level - 1) * 0.35;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const rad = 14 + Math.random() * 8;
+        const rig = createHumanoidRig({ suit: 0x450a0a, armor: 0x991b1b, eyeColor: 0xfbbf24, scale: 0.92 });
+        rig.root.position.set(Math.cos(angle) * rad, 0, Math.sin(angle) * rad);
+        scene.add(rig.root);
+        const maxHp = Math.round(55 * hpMult);
+        enemies.push({
+          isBoss: false, name: "Pride Wraith", rig,
+          hp: maxHp, maxHp, atk: Math.round(8 + level * 1.6),
+          speed: 3.4 + Math.min(level * 0.08, 3.0), stun: 0, hitFlash: 0
+        });
+      }
+
+      // Spawn Boss (Lord Pride — Dr. Doom-inspired)
+      const bossCount = state.endless ? Math.min(1 + Math.floor(level / 8), 3) : 1;
+      for (let b = 0; b < bossCount; b++) {
+        const rig = createHumanoidRig({
+          suit: 0x14532d, armor: 0x94a3b8, eyeColor: 0xef4444,
+          hasWeapon: true, weaponColor: 0xef4444, isBoss: true, scale: 1.55
+        });
+        rig.root.position.set(-14 + b * 4, 0, -14);
+        scene.add(rig.root);
+        const bossHp = Math.round((240 + level * 95) * (state.endless ? 1.2 : 1.0));
+        enemies.push({
+          isBoss: true, name: `LORD PRIDE (LV ${level})`, rig,
+          hp: bossHp, maxHp: bossHp, atk: Math.round(16 + level * 2.2),
+          speed: 3.1 + Math.min(level * 0.06, 2.5), stun: 0, hitFlash: 0
+        });
+      }
+
+      showToast(`LEVEL ${level} — Lord Pride approaches!`);
+      speakVoice(`Foolish Da Vinci! Your pride brings your doom at level ${level}!`, "doom");
+    }
+
+    function spawnFloatingText(worldPos, text, color) {
+      const v = worldPos.clone().project(camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement("div");
+      el.className = "dmg-float";
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color || "#ffffff";
+      el.style.fontSize = "16px";
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 950);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    // =========================================================================
+    // 7. COMBAT: MELEE ATTACK & SPACEBAR ELECTRIC SHOCKWAVE
+    // =========================================================================
+    function playerAttack() {
+      if (!state.started || state.gameOver || state.pausedByDialog || state.attackCooldown > 0) return;
+      state.attackCooldown = 0.35;
+      sfxHit();
+      const px = playerRig.root.position;
+      let hitAny = false;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dist = e.rig.root.position.distanceTo(px);
+        if (dist <= (e.isBoss ? 5.2 : 4.0)) {
+          const dmg = Math.round(state.atk + state.level * 2 + Math.random() * 6);
+          damageEnemy(e, i, dmg, "#fde047");
+          hitAny = true;
+        }
+      }
+      if (hitAny) state.en = Math.min(state.maxEn, state.en + 8);
+    }
+
+    function triggerShockwave() {
+      if (!state.started || state.gameOver || state.pausedByDialog) return;
+      if (state.shockCooldown > 0) return;
+      if (state.en < 25) {
+        showToast("Need 25 Energy for Defib Shockwave!");
+        return;
+      }
+      state.en = Math.max(0, state.en - 25);
+      state.shockCooldown = 0.85;
+      state.quests.useShock = true;
+
+      sfxShockwave();
+      const flash = document.getElementById("shockFlash");
+      flash.style.opacity = "1";
+      setTimeout(() => { flash.style.opacity = "0"; }, 260);
+
+      // Expanding glowing 3D blue shockwave ring
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 1.5, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(playerRig.root.position.x, 0.35, playerRig.root.position.z);
+      scene.add(ring);
+      shockwaves.push({ mesh: ring, age: 0, maxAge: 0.75 });
+
+      // Massive AOE damage + knockback + stun
+      const shockPower = Math.round((85 + state.level * 28 + state.skills.shock * 35) * state.waveMult);
+      let hits = 0;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dist = e.rig.root.position.distanceTo(playerRig.root.position);
+        if (dist <= 18) {
+          damageEnemy(e, i, shockPower, "#38bdf8");
+          if (e.hp > 0) {
+            e.stun = 1.6;
+            const push = e.rig.root.position.clone().sub(playerRig.root.position).normalize();
+            e.rig.root.position.addScaledVector(push, 4.5);
+          }
+          hits++;
+        }
+      }
+      if (hits > 0) showToast(`⚡ SHOCKWAVE hit ${hits} target(s) for ${shockPower} DMG!`);
+      speakVoice("Electric defibrillator shockwave!", "asian");
+    }
+
+    function damageEnemy(e, idx, dmg, color) {
+      e.hp -= dmg;
+      spawnFloatingText(e.rig.root.position.clone().add(new THREE.Vector3(0, 2.4, 0)), `-${dmg}`, color);
+      if (e.hp <= 0) {
+        scene.remove(e.rig.root);
+        enemies.splice(idx, 1);
+        const xpGain = e.isBoss ? 100 + state.level * 15 : 22 + state.level * 4;
+        const scoreGain = e.isBoss ? 500 * state.level : 100 * state.level;
+        state.score += scoreGain;
+        gainXp(xpGain);
+
+        if (e.isBoss) {
+          state.bossesDefeated++;
+          state.quests.defeatBoss1 = true;
+          updateHighscoresIfBetter();
+          // Check if another boss is still alive
+          const remainingBoss = enemies.some(x => x.isBoss);
+          if (!remainingBoss) onBossCleared();
+        } else {
+          updateHighscoresIfBetter();
+        }
+      }
+    }
+
+    function gainXp(amount) {
+      state.xp += amount;
+      while (state.xp >= state.xpToNext && state.level < state.maxLevel) {
+        state.xp -= state.xpToNext;
+        state.level++;
+        state.skillPoints++;
+        state.xpToNext = Math.round(state.xpToNext * 1.25);
+        state.maxHp += 18;
+        state.hp = state.maxHp;
+        state.atk += 4;
+        state.bp = 100;
+        sfxLevelUp();
+        showToast(`✨ LEVEL UP! Now Level ${state.level} (+1 Skill Point)`);
+        updateHighscoresIfBetter();
+      }
+    }
+
+    function onBossCleared() {
+      if (state.level >= state.maxLevel) {
+        state.gameOver = true;
+        document.getElementById("endTitle").textContent = "🏆 LEVEL 100 VICTORY!";
+        document.getElementById("endTitle").className = "font-display text-2xl font-black text-emerald-400";
+        document.getElementById("endDesc").textContent = "You conquered all 100 levels with humility and maturity!";
+        document.getElementById("endLevel").textContent = state.level;
+        document.getElementById("endScore").textContent = state.score;
+        document.getElementById("endBosses").textContent = state.bossesDefeated;
+        document.getElementById("endModal").classList.remove("hidden");
+        return;
+      }
+
+      if (state.endless) {
+        // Non-stop Endless Mode: automatically advance & keep spawning!
+        state.level++;
+        spawnWave(state.level);
+        updateHighscoresIfBetter();
+        return;
+      }
+
+      // Show Boss Defeat Dialog Box (clicking outside -> Endless Mode!)
+      state.pausedByDialog = true;
+      document.getElementById("bossDefeatSub").textContent = `Level ${state.level} cleared! Choose Endless Mode or Next Level.`;
+      document.getElementById("bossDefeatModal").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 8. INPUT & CONTROLS
+    // =========================================================================
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      keys[e.code] = true;
+      if (e.code === "Space") { e.preventDefault(); triggerShockwave(); }
+      if (e.code === "KeyF") playerAttack();
+      if (e.code === "KeyV") toggleCameraMode();
+      if (e.code === "KeyE") interactNearbyNPC();
+    });
+    window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+    let dragging = false, lastX = 0, lastY = 0;
+    renderer.domElement.addEventListener("mousedown", e => {
+      if (e.button === 0 && state.started && !state.pausedByDialog) playerAttack();
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", e => {
+      if (!dragging || !state.started) return;
+      state.camYaw -= (e.clientX - lastX) * 0.005;
+      state.camPitch = Math.max(0.12, Math.min(1.15, state.camPitch + (e.clientY - lastY) * 0.004));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+
+    function toggleCameraMode() {
+      state.cameraMode = state.cameraMode === "third" ? "first" : "third";
+      document.getElementById("btnCamToggle").textContent = state.cameraMode === "third" ? "🎥 3rd Person (V)" : "🎥 1st Person (V)";
+    }
+
+    function interactNearbyNPC() {
+      const px = playerRig.root.position;
+      for (const n of npcs) {
+        if (px.distanceTo(n.rig.root.position) < 4.2) {
+          if (n.name === "Dr. Mercy") state.quests.talkMercy = true;
+          document.getElementById("npcModalName").textContent = `${n.name} (${n.role})`;
+          document.getElementById("npcModalText").textContent = n.text;
+          document.getElementById("npcHealBtn").classList.toggle("hidden", !n.heal);
+          document.getElementById("npcModal").classList.remove("hidden");
+          speakVoice(n.text, "asian");
+          return;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. UI WIRING (MODALS, INVENTORY, SKILLS, BOSS DIALOG)
+    // =========================================================================
+    document.querySelectorAll(".class-card").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".class-card").forEach(b => b.classList.remove("border-cyan-400", "bg-cyan-500/20"));
+        btn.classList.add("border-cyan-400", "bg-cyan-500/20");
+        state.selectedClass = btn.dataset.class;
+      });
+    });
+
+    document.getElementById("btnVoiceTest").addEventListener("click", () => {
+      speakVoice("Da Vinci, stay humble and obey the traffic lights.", "asian");
+      setTimeout(() => speakVoice("Your pride cannot withstand Lord Pride!", "doom"), 2400);
+    });
+
+    document.getElementById("btnStartGame").addEventListener("click", () => {
+      ensureAudio();
+      const cls = CLASSES[state.selectedClass];
+      state.maxHp = cls.maxHp; state.hp = cls.maxHp;
+      state.maxEn = cls.maxEn; state.en = cls.maxEn;
+      state.atk = cls.atk; state.def = cls.def;
+      state.speed = cls.speed; state.waveMult = cls.waveMult;
+      state.started = true;
+      document.getElementById("hudClass").textContent = cls.label;
+      document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("hud").classList.remove("hidden");
+      startAmbientMusic();
+      spawnWave(state.level);
+      renderInventory();
+      renderSkills();
+      renderHighscoresUI();
+    });
+
+    document.getElementById("btnAttack").addEventListener("click", playerAttack);
+    document.getElementById("btnShockwave").addEventListener("click", triggerShockwave);
+    document.getElementById("btnCamToggle").addEventListener("click", toggleCameraMode);
+
+    document.getElementById("btnAudioToggle").addEventListener("click", e => {
+      sfxEnabled = !sfxEnabled;
+      e.target.textContent = sfxEnabled ? "🎵 SFX On" : "🔇 SFX Off";
+    });
+
+    document.getElementById("btnVoiceMode").addEventListener("click", e => {
+      voiceMode = (voiceMode + 1) % 4;
+      const labels = ["🗣️ Mix Voice", "🗣️ Dr. Doom", "🗣️ Asian Nar.", "🗣️ Voice Off"];
+      e.target.textContent = labels[voiceMode];
+    });
+
+    document.querySelectorAll(".hud-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.modal;
+        if (id === "invModal") renderInventory();
+        if (id === "skillModal") renderSkills();
+        if (id === "hsModal") renderHighscoresUI();
+        document.getElementById(id).classList.remove("hidden");
+      });
+    });
+
+    document.querySelectorAll(".close-modal").forEach(btn => {
+      btn.addEventListener("click", () => {
+        btn.closest(".modal-backdrop").classList.add("hidden");
+      });
+    });
+
+    document.querySelectorAll(".modal-backdrop[data-close-outside='true']").forEach(bg => {
+      bg.addEventListener("click", e => {
+        if (e.target === bg) bg.classList.add("hidden");
+      });
+    });
+
+    document.getElementById("npcHealBtn").addEventListener("click", () => {
+      state.hp = state.maxHp;
+      state.bp = 100;
+      state.en = state.maxEn;
+      showToast("💚 Dr. Mercy restored your HP, BP & Energy!");
+      document.getElementById("npcModal").classList.add("hidden");
+    });
+
+    // Boss Defeat Dialog: Buttons + Click Outside -> Endless Mode!
+    function proceedFromBoss(endless) {
+      state.pausedByDialog = false;
+      if (endless) {
+        state.endless = true;
+        document.getElementById("hudEndlessBadge").classList.remove("hidden");
+      }
+      document.getElementById("bossDefeatModal").classList.add("hidden");
+      state.level = Math.min(state.maxLevel, state.level + 1);
+      spawnWave(state.level);
+      updateHighscoresIfBetter();
+    }
+
+    document.getElementById("btnEndlessMode").addEventListener("click", () => proceedFromBoss(true));
+    document.getElementById("btnNextLevel").addEventListener("click", () => proceedFromBoss(false));
+    document.getElementById("bossDefeatModal").addEventListener("click", e => {
+      if (e.target.id === "bossDefeatModal") {
+        showToast("∞ Continuous Endless Mode Activated!");
+        proceedFromBoss(true);
+      }
+    });
+
+    document.getElementById("btnNewGame").addEventListener("click", () => {
+      // Highscores remain untouched in localStorage!
+      location.reload();
+    });
+
+    function renderInventory() {
+      const el = document.getElementById("invList");
+      el.innerHTML = `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/75">
+          <div><b>Bandage</b> (x${state.inventory.bandage}) <div class="text-slate-400">+55 HP</div></div>
+          <button onclick="window._useItem('bandage')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold cursor-pointer">Use</button>
+        </div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/75">
+          <div><b>Defib Battery</b> (x${state.inventory.battery}) <div class="text-slate-400">+60 Energy</div></div>
+          <button onclick="window._useItem('battery')" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold cursor-pointer">Use</button>
+        </div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/75">
+          <div><b>Humility Charm</b> (x${state.inventory.charm}) <div class="text-slate-400">+3 DEF & +25 BP</div></div>
+          <button onclick="window._useItem('charm')" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold cursor-pointer">Use</button>
+        </div>
+      `;
+    }
+
+    window._useItem = function (id) {
+      if ((state.inventory[id] || 0) <= 0) return;
+      state.inventory[id]--;
+      if (id === "bandage") state.hp = Math.min(state.maxHp, state.hp + 55);
+      if (id === "battery") state.en = Math.min(state.maxEn, state.en + 60);
+      if (id === "charm") { state.def += 3; state.bp = Math.min(100, state.bp + 25); }
+      showToast(`Used ${id}!`);
+      renderInventory();
+    };
+
+    function renderSkills() {
+      document.getElementById("skillPointsText").textContent = state.skillPoints;
+      const list = document.getElementById("skillList");
+      const items = [
+        { k: "shock", name: "Shockwave Power", desc: "+35 SPACE AOE DMG" },
+        { k: "armor", name: "Humility Armor", desc: "+4 DEF & +20 Max HP" },
+        { k: "speed", name: "Agile Step", desc: "+1.2 Move Speed" },
+        { k: "bp",    name: "BP Stability", desc: "Stronger 50/50 Recovery" }
+      ];
+      list.innerHTML = items.map(it => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/75">
+          <div><b>${it.name}</b> (Lv ${state.skills[it.k]})<div class="text-slate-400">${it.desc}</div></div>
+          <button onclick="window._upSkill('${it.k}')" class="px-3 py-1 rounded-lg ${state.skillPoints > 0 ? "bg-purple-600 hover:bg-purple-500" : "bg-slate-700 opacity-50"} font-bold cursor-pointer">Upgrade</button>
+        </div>
+      `).join("");
+    }
+
+    window._upSkill = function (k) {
+      if (state.skillPoints <= 0) return;
+      state.skillPoints--;
+      state.skills[k]++;
+      if (k === "armor") { state.def += 4; state.maxHp += 20; state.hp += 20; }
+      if (k === "speed") { state.speed += 1.2; }
+      renderSkills();
+    };
+
+    // =========================================================================
+    // 10. MINIMAP & HUD UPDATE
+    // =========================================================================
+    const mmCanvas = document.getElementById("minimapCanvas");
+    const mmCtx = mmCanvas.getContext("2d");
+
+    function drawMinimap() {
+      const w = mmCanvas.width, h = mmCanvas.height, cx = w / 2, cy = h / 2, s = 1.65;
+      mmCtx.fillStyle = "#060b16";
+      mmCtx.fillRect(0, 0, w, h);
+
+      // Roads
+      mmCtx.fillStyle = "#1e293b";
+      mmCtx.fillRect(0, cy - 6 * s, w, 12 * s);
+      mmCtx.fillRect(cx - 6 * s, 0, 12 * s, h);
+
+      // Hospital zone
+      mmCtx.fillStyle = "rgba(16, 185, 129, 0.35)";
+      mmCtx.beginPath(); mmCtx.arc(cx + 12.5 * s, cy + 14.5 * s, 4, 0, Math.PI * 2); mmCtx.fill();
+
+      // NPCs
+      mmCtx.fillStyle = "#10b981";
+      npcs.forEach(n => {
+        mmCtx.beginPath(); mmCtx.arc(cx + n.x * s, cy + n.z * s, 3, 0, Math.PI * 2); mmCtx.fill();
+      });
+
+      // Enemies & Bosses
+      enemies.forEach(e => {
+        mmCtx.fillStyle = e.isBoss ? "#f59e0b" : "#ef4444";
+        mmCtx.beginPath();
+        mmCtx.arc(cx + e.rig.root.position.x * s, cy + e.rig.root.position.z * s, e.isBoss ? 4.2 : 2.5, 0, Math.PI * 2);
+        mmCtx.fill();
+      });
+
+      // Player
+      mmCtx.fillStyle = "#22d3ee";
+      mmCtx.beginPath();
+      mmCtx.arc(cx + playerRig.root.position.x * s, cy + playerRig.root.position.z * s, 3.6, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    function updateHUD() {
+      document.getElementById("hudLevel").textContent = `LV ${state.level}`;
+      document.getElementById("hudWave").textContent = `LEVEL ${state.level} / 100`;
+      document.getElementById("hudScore").textContent = state.score;
+      document.getElementById("spBadge").textContent = state.skillPoints;
+
+      document.getElementById("hudHpText").textContent = `${Math.ceil(state.hp)}/${state.maxHp}`;
+      document.getElementById("hudHpBar").style.width = `${Math.max(0, (state.hp / state.maxHp) * 100)}%`;
+
+      document.getElementById("hudEnText").textContent = `${Math.floor(state.en)}/${state.maxEn}`;
+      document.getElementById("hudEnBar").style.width = `${Math.max(0, (state.en / state.maxEn) * 100)}%`;
+
+      document.getElementById("hudBpText").textContent = `${Math.floor(state.bp)}%`;
+      document.getElementById("hudBpBar").style.width = `${Math.max(0, state.bp)}%`;
+
+      document.getElementById("hudXpBar").style.width = `${Math.min(100, (state.xp / state.xpToNext) * 100)}%`;
+
+      // Boss bar
+      const boss = enemies.find(e => e.isBoss);
+      const bw = document.getElementById("bossBarWrap");
+      if (boss) {
+        bw.classList.remove("hidden");
+        document.getElementById("bossName").textContent = boss.name;
+        document.getElementById("bossHpText").textContent = `${Math.max(0, Math.ceil(boss.hp))}/${boss.maxHp}`;
+        document.getElementById("bossHpBar").style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else {
+        bw.classList.add("hidden");
+      }
+
+      // Quests
+      document.getElementById("questList").innerHTML = `
+        <li>${state.quests.crossGreen ? "✅" : "⬜"} Cross safely on Green</li>
+        <li>${state.quests.useShock ? "✅" : "⬜"} Use SPACE Shockwave</li>
+        <li>${state.quests.defeatBoss1 ? "✅" : "⬜"} Defeat Lord Pride</li>
+        <li>${state.quests.talkMercy ? "✅" : "⬜"} Talk to Dr. Mercy</li>
+      `;
+
+      drawMinimap();
+    }
+
+    // =========================================================================
+    // 11. MAIN GAME LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Traffic light cycle
+      state.trafficTimer += dt;
+      if (state.trafficPhase === "green" && state.trafficTimer > 7) {
+        state.trafficPhase = "yellow"; state.trafficTimer = 0;
+      } else if (state.trafficPhase === "yellow" && state.trafficTimer > 2.5) {
+        state.trafficPhase = "red"; state.trafficTimer = 0;
+      } else if (state.trafficPhase === "red" && state.trafficTimer > 5.5) {
+        state.trafficPhase = "green"; state.trafficTimer = 0;
+      }
+
+      tlRedMesh.material.color.setHex(state.trafficPhase === "red" ? 0xef4444 : 0x450a0a);
+      tlYelMesh.material.color.setHex(state.trafficPhase === "yellow" ? 0xf59e0b : 0x451a03);
+      tlGrnMesh.material.color.setHex(state.trafficPhase === "green" ? 0x10b981 : 0x052e16);
+      tlPointLight.color.setHex(state.trafficPhase === "red" ? 0xef4444 : state.trafficPhase === "yellow" ? 0xf59e0b : 0x10b981);
+
+      const dotR = document.getElementById("tlDotRed");
+      const dotY = document.getElementById("tlDotYellow");
+      const dotG = document.getElementById("tlDotGreen");
+      const lbl = document.getElementById("tlLabel");
+      if (dotR) {
+        dotR.className = `w-3 h-3 rounded-full ${state.trafficPhase === "red" ? "bg-red-500 shadow-[0_0_8px_#ef4444]" : "bg-red-950"}`;
+        dotY.className = `w-3 h-3 rounded-full ${state.trafficPhase === "yellow" ? "bg-amber-400 shadow-[0_0_8px_#f59e0b]" : "bg-amber-950"}`;
+        dotG.className = `w-3 h-3 rounded-full ${state.trafficPhase === "green" ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" : "bg-emerald-950"}`;
+        lbl.textContent = state.trafficPhase === "green" ? "GREEN • SAFE" : state.trafficPhase === "yellow" ? "YELLOW • CAUTION" : "RED • STOP";
+      }
+
+      // Cars movement
+      cars.forEach(c => {
+        const stopFactor = state.trafficPhase === "green" ? 0.35 : 1.0;
+        c.mesh.position.x += c.dir * c.speed * stopFactor * dt;
+        if (c.mesh.position.x > 46) c.mesh.position.x = -46;
+        if (c.mesh.position.x < -46) c.mesh.position.x = 46;
+      });
+
+      // Shockwave rings
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.age += dt;
+        const p = sw.age / sw.maxAge;
+        const sc = 1 + p * 12;
+        sw.mesh.scale.set(sc, sc, 1);
+        sw.mesh.material.opacity = Math.max(0, 0.9 * (1 - p));
+        if (sw.age >= sw.maxAge) {
+          scene.remove(sw.mesh);
+          shockwaves.splice(i, 1);
+        }
+      }
+
+      if (state.started && !state.gameOver && !state.pausedByDialog) {
+        if (keys["KeyQ"]) state.camYaw += 2.0 * dt;
+        if (keys["KeyE"] && !npcs.some(n => playerRig.root.position.distanceTo(n.rig.root.position) < 4.2)) state.camYaw -= 2.0 * dt;
+
+        // Movement vector relative to camera
+        let mx = 0, mz = 0;
+        if (keys["KeyW"] || keys["ArrowUp"]) mz -= 1;
+        if (keys["KeyS"] || keys["ArrowDown"]) mz += 1;
+        if (keys["KeyA"] || keys["ArrowLeft"]) mx -= 1;
+        if (keys["KeyD"] || keys["ArrowRight"]) mx += 1;
+
+        const moving = mx !== 0 || mz !== 0;
+        if (moving) {
+          const len = Math.hypot(mx, mz);
+          mx /= len; mz /= len;
+          const sin = Math.sin(state.camYaw), cos = Math.cos(state.camYaw);
+          const wx = mx * cos + mz * sin;
+          const wz = -mx * sin + mz * cos;
+          playerRig.root.position.x = Math.max(-36, Math.min(36, playerRig.root.position.x + wx * state.speed * dt));
+          playerRig.root.position.z = Math.max(-36, Math.min(36, playerRig.root.position.z + wz * state.speed * dt));
+          playerRig.root.rotation.y = Math.atan2(wx, wz);
+
+          state.stepTimer -= dt;
+          if (state.stepTimer <= 0) { sfxStep(); state.stepTimer = 0.32; }
+        }
+
+        // Crosswalk quest check
+        if (Math.abs(playerRig.root.position.z) < 5 && state.trafficPhase === "green") {
+          state.quests.crossGreen = true;
+        }
+
+        // Hospital healing pad regen
+        if (playerRig.root.position.distanceTo(new THREE.Vector3(12.5, 0, 14.5)) < 3.2) {
+          state.hp = Math.min(state.maxHp, state.hp + 14 * dt);
+          state.bp = Math.min(100, state.bp + 18 * dt);
+        }
+
+        // Passive energy & BP regen
+        state.en = Math.min(state.maxEn, state.en + 7.5 * dt);
+        state.attackCooldown = Math.max(0, state.attackCooldown - dt);
+        state.shockCooldown = Math.max(0, state.shockCooldown - dt);
+
+        animateRig(playerRig, dt, moving, state.attackCooldown > 0.15);
+
+        // NPC prompt & idle animation
+        let nearNpc = null;
+        npcs.forEach(n => {
+          animateRig(n.rig, dt, false, false);
+          n.marker.rotation.y += dt * 2.2;
+          if (playerRig.root.position.distanceTo(n.rig.root.position) < 4.2) nearNpc = n;
+        });
+        const np = document.getElementById("npcPrompt");
+        if (nearNpc) {
+          np.classList.remove("hidden");
+          document.getElementById("npcPromptName").textContent = nearNpc.name;
+        } else {
+          np.classList.add("hidden");
+        }
+
+        // Enemy AI
+        enemies.forEach(e => {
+          if (e.stun > 0) { e.stun -= dt; animateRig(e.rig, dt, false, false); return; }
+          const toP = playerRig.root.position.clone().sub(e.rig.root.position);
+          const dist = toP.length();
+          if (dist > (e.isBoss ? 2.6 : 1.9)) {
+            toP.normalize();
+            e.rig.root.position.addScaledVector(toP, e.speed * dt);
+            e.rig.root.rotation.y = Math.atan2(toP.x, toP.z);
+            animateRig(e.rig, dt, true, false);
+          } else {
+            animateRig(e.rig, dt, false, true);
+            const rawDmg = Math.max(2, e.atk - state.def * 0.45) * dt * 1.4;
+            state.hp -= rawDmg;
+            state.bp = Math.max(0, state.bp - rawDmg * (0.45 - Math.min(0.25, state.skills.bp * 0.05)));
+            if (state.hp < state.maxHp * 0.4) {
+              document.getElementById("damageFlash").style.opacity = "0.75";
+            } else {
+              document.getElementById("damageFlash").style.opacity = "0";
+            }
+          }
+        });
+
+        // Car hazard when crossing on Red/Yellow
+        if (state.trafficPhase !== "green") {
+          cars.forEach(c => {
+            if (c.mesh.position.distanceTo(playerRig.root.position) < 2.9) {
+              state.hp -= 28 * dt;
+              state.bp = Math.max(0, state.bp - 30 * dt);
+              showToast("⚠️ Hit by car on Red/Yellow light!");
+            }
+          });
+        }
+
+        // Death / BP Collapse check
+        if (state.hp <= 0 || state.bp <= 0) {
+          state.hp = 0; state.gameOver = true;
+          updateHighscoresIfBetter();
+          document.getElementById("endLevel").textContent = state.level;
+          document.getElementById("endScore").textContent = state.score;
+          document.getElementById("endBosses").textContent = state.bossesDefeated;
+          document.getElementById("endModal").classList.remove("hidden");
+          speakVoice("Blood pressure critical. Remember the moral lesson: be humble before it is too late.", "doom");
+        }
+
+        updateHUD();
+      }
+
+      // Camera positioning (3rd Person / 1st Person)
+      const pPos = playerRig.root.position;
+      if (state.started && state.cameraMode === "first") {
+        camera.position.set(pPos.x, 1.85, pPos.z);
+        camera.lookAt(
+          pPos.x - Math.sin(state.camYaw) * 10,
+          1.75 - Math.sin(state.camPitch - 0.35) * 4,
+          pPos.z - Math.cos(state.camYaw) * 10
+        );
+      } else {
+        const dist = state.started ? 11.5 : 19;
+        const angle = state.started ? state.camYaw : performance.now() * 0.00018;
+        camera.position.set(
+          pPos.x + Math.sin(angle) * dist,
+          Math.max(3.5, Math.sin(state.camPitch) * dist + 2.5),
+          pPos.z + Math.cos(angle) * dist
+        );
+        camera.lookAt(pPos.x, 1.5, pPos.z);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Boot
+    renderHighscoresUI();
+    window.onload = () => animate();
+  })();
+  </script>
+</body>
+</html>
